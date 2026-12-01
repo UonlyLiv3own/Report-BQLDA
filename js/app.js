@@ -1,3 +1,4 @@
+import { renderPeriodComparison } from "./comparison.js";
 
 import { loadReport } from "./excel.js";
 import {
@@ -288,16 +289,7 @@ function initProgress() {
 
     createRateByProjectChart("rateChart", projects);
 
-    const low = projects
-        .filter(p => (p.khv || 0) > 0)
-        .sort((a, b) => (a.rateKHV ?? 0) - (b.rateKHV ?? 0))
-        .slice(0, 10);
-
-    renderRankList(
-        "slowProjects",
-        low,
-        p => formatPercent(p.rateKHV ?? 0)
-    );
+    renderPeriodComparison();
 
     const noDisbursement = projects.filter(p => (p.paidTotal || 0) === 0).length;
     const good = projects.filter(p => (p.rateKHV ?? 0) >= 70).length;
@@ -342,6 +334,7 @@ function initDetail() {
     setText("detailCommitRate", formatPercent(project.rateCommitment ?? 0));
     setText("detailEstimate", `${formatMillion(project.estimateMonth)} triệu`);
     setText("detailOfficer", project.officer || "—");
+    setText("detailAccountant", project.accountant || "—");
     setText("detailStatus", status.label);
     setText("detailDocumentStatus",project.documentStatus || "Chưa cập nhật");
 

@@ -57,3 +57,6 @@ td {
 .detail-btn:hover { box-shadow: rgba(100, 100, 111, 0.2) 0px 7px 29px 0px; }
 
 tr:last-child td { border-bottom: 0; }
+.comparison-table tfoot {font-weight:700;}
+.comparison-positive {color:#15803d;}
+.comparison-negative {color:#b91c1c;}

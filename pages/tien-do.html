@@ -61,21 +61,26 @@
     <div class="card-header">
         <div>
             <h2 class="card-title">Tỷ lệ giải ngân theo dự án</h2>
-            <p class="card-description">Biểu đồ sử dụng dữ liệu thực tế từ Báo cáo giải ngân 31-07-2026.</p>
+            <p class="card-description">Biểu đồ sử dụng dữ liệu thực tế từ báo cáo hiện tại.</p>
         </div>
     </div>
     <div class="chart-wrap"><canvas id="rateChart"></canvas></div>
 </section>
 
-<section class="card">
-    <div class="card-header">
-        <div>
-            <h2 class="card-title">Danh sách 10 dự án có tỷ lệ thấp nhất</h2>
-            <p class="card-description">Dùng làm danh sách ưu tiên theo dõi.</p>
-        </div>
-    </div>
-    <ul class="rank-list" id="slowProjects"></ul>
+<p id="comparisonStatus" role="status">Đang tải dữ liệu so sánh…</p>
+<section class="card comparison-card">
+    <div class="card-header"><div><h2 class="card-title">Các dự án tăng vốn</h2><p class="card-description" id="increaseSummary">—</p></div></div>
+    <div class="table-wrap"><table class="comparison-table"><thead><tr><th>Mã dự án</th><th>Tên dự án</th><th class="table-number">KHV kỳ trước</th><th class="table-number">KHV kỳ này</th><th class="table-number">Tăng vốn</th></tr></thead><tbody id="increaseRows"></tbody><tfoot id="increaseTotal"></tfoot></table></div>
 </section>
+<section class="card comparison-card">
+    <div class="card-header"><div><h2 class="card-title">Các dự án giảm vốn</h2><p class="card-description" id="decreaseSummary">—</p></div></div>
+    <div class="table-wrap"><table class="comparison-table"><thead><tr><th>Mã dự án</th><th>Tên dự án</th><th class="table-number">KHV kỳ trước</th><th class="table-number">KHV kỳ này</th><th class="table-number">Giảm vốn</th></tr></thead><tbody id="decreaseRows"></tbody><tfoot id="decreaseTotal"></tfoot></table></div>
+</section>
+<section class="card comparison-card">
+    <div class="card-header"><div><h2 class="card-title">Các dự án phát sinh giải ngân</h2><p class="card-description" id="paidSummary">—</p></div></div>
+    <div class="table-wrap"><table class="comparison-table"><thead><tr><th>Mã dự án</th><th>Tên dự án</th><th class="table-number">Giải ngân kỳ trước</th><th class="table-number">Giải ngân kỳ này</th><th class="table-number">Tăng giải ngân</th></tr></thead><tbody id="paidRows"></tbody><tfoot id="paidTotal"></tfoot></table></div>
+</section>
+
 
     </main>
 </div>

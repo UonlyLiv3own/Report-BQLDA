@@ -1,5 +1,5 @@
-const EXCEL_PATH = "../report/bao-cao.xlsx";
-const JSON_PATH = "../data/bao-cao.json";
+const EXCEL_PATH = new URL("../report/bao-cao.xlsx", import.meta.url).href;
+const JSON_PATH = new URL("../data/bao-cao.json", import.meta.url).href;
 
 function numberOrZero(value) {
     if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -67,11 +67,11 @@ function findCapitalDecisionColumns(rows, headerIndex) {
         const row = rows[r] || [];
 
         // Quét từ cột M (index 12) trở đi (thay vì cố định cột O index 14)
-        for (let col = 12; col < row.length; col++) {
+        for (let col = 4; col < row.length; col++) {
             const header = String(row[col] ?? "").replace(/\s+/g, " ").trim();
 
             // Nhận diện linh hoạt: "QĐ, QD, Quyết định, Qđ,..." ko phân biệt hoa thường
-            if (/^(QĐ|QD|Quyết định|ĐC|Điều chỉnh)\b/i.test(header)) {
+            if (/^(QĐ|QD|Quyết định|ĐC|Điều chỉnh)(?=\s|\d|$)/i.test(header)) {
                 // Tránh thêm trùng cột nếu đã quét trúng ở dòng trên
                 if (!columns.some(c => c.index === col)) {
                     columns.push({ index: col, label: header });
@@ -79,7 +79,7 @@ function findCapitalDecisionColumns(rows, headerIndex) {
             }
         }
 
-        if (columns.length) break;
+
     }
 
     return columns;
@@ -123,19 +123,18 @@ function normalizeRows(rows, decisionColumns) {
         if (
             row[0] == null ||
             row[0] === "" ||
-            !Number.isFinite(Number(row[0])) || !row[1] || typeof row[1] !== "string") { continue; }
+            !Number.isFinite(Number(row[0])) || !/^\d{7}$/.test(String(row[2] ?? "").trim()) || !row[1] || typeof row[1] !== "string") { continue; }
 
         // ------------- CÁC CỘT CẦN ĐƯỢC CẬP NHẬT CHÍNH XÁC THEO FILE BAO-CAO.XLSX -------------
 
         // Tỷ lệ % KHV ở Cột Q (Index 16)
-        const rateKHV = typeof row[16] === "number" ? row[16] * 100 : null;
+        const rateKHV = typeof row[17] === "number" ? row[17] * 100 : null;
 
         // Tỷ lệ Cam kết ở Cột R (Index 17)
-        const rateCommitment = typeof row[17] === "number" ? row[17] * 100 : null;
+        const rateCommitment = typeof row[18] === "number" ? row[18] * 100 : null;
 
         // Hoặc cộng trực tiếp các cột QĐ điều chỉnh trong file mới (Cột F đến L - Index 5 đến 11):
-        const capitalAdjustment = numberOrZero(row[5]) + numberOrZero(row[6]) + numberOrZero(row[7]) + numberOrZero(row[8]) + 
-                                numberOrZero(row[9]) + numberOrZero(row[10]) + numberOrZero(row[11]);
+        const capitalAdjustment = decisionColumns.filter(c => c.index !== 4).reduce((sum,c) => sum + Math.min(0, numberOrZero(row[c.index])), 0);
 
         data.push({
             // Mã dự án ở Cột C (Index 2) - (đã loại bỏ các cột KHV các năm cũ 2017–2024)
@@ -155,22 +154,22 @@ function normalizeRows(rows, decisionColumns) {
             paidPrevious: numberOrZero(row[13]),
 
             // Cột O - Số giải ngân trong tuần (Index 14)
-            paidPeriod: numberOrZero(row[14]),
+            paidPeriod: numberOrZero(row[45]) + numberOrZero(row[46]),
 
             // Cột P - TỔNG SỐ GIẢI NGÂN ĐẾN NGÀY BÁO CÁO (Index 15)
-            paidTotal: numberOrZero(row[15]),
+            paidTotal: numberOrZero(row[16]),
 
             rateKHV,
             rateCommitment,
 
             // Cột S - Ước chi trong tháng (Index 18)
-            estimateMonth: numberOrZero(row[18]),
+            estimateMonth: numberOrZero(row[19]),
 
             // Cột T - Số đã chi trong tháng (Index 19)
-            remainingMonth: numberOrZero(row[19]),
+            remainingMonth: numberOrZero(row[21]),
 
             // Cột X - Số còn phải giải ngân so với ngày BC (Index 23)
-            remaining: numberOrZero(row[23]),
+            remaining: numberOrZero(row[24]),
 
             // Cột Y, Z (Index 24, 25)
             estimateFuture1: numberOrZero(row[24]),
@@ -191,9 +190,10 @@ function normalizeRows(rows, decisionColumns) {
             officer: row[32] == null ? "" : String(row[32]).trim(),
 
             // Cột AH - Ghi chú (Index 33)
-            note: row[33] == null ? "" : String(row[33]).trim(),
+            note: row[34] == null ? "" : String(row[34]).trim(),
             // Cột AI - Hiện trạng hồ sơ (Index 34)
-            documentStatus: row[34] == null ? "" : String(row[34]).trim(),
+            documentStatus: row[35] == null ? "" : String(row[35]).trim(),
+            accountant: String(row[33] ?? "").trim(),
         });
     }
 
@@ -218,7 +218,7 @@ export async function loadReportFromExcel() {
     //const sheet = workbook.Sheets[sheetName];
 
     // Chọn sheet "BAO CAO 18-09-2026" nếu có, hoặc lấy sheet cuối cùng thay vì sheet đầu tiên
-    const targetSheetName = "BAO CAO 06-10-2026";
+    const targetSheetName = "BAO CAO 30-11-2026";
     const sheetName = workbook.SheetNames.includes(targetSheetName)
         ? targetSheetName
         : workbook.SheetNames[workbook.SheetNames.length - 1]; // Lấy sheet mới nhất ở cuối
@@ -226,7 +226,7 @@ export async function loadReportFromExcel() {
     const sheet = workbook.Sheets[sheetName];
     // Lấy trực tiếp giá trị ô X12 trong Excel
     const totalRemainingX12 = numberOrZero(
-        sheet["X12"]?.v
+        sheet["Y12"]?.v
     );
 
     if (!sheet) {
@@ -242,8 +242,9 @@ export async function loadReportFromExcel() {
     const headerIndex = findHeaderRow(rows);
     const decisionColumns = findCapitalDecisionColumns(rows, headerIndex);
     const reportDate = findReportDate(rows);
-    const estimateMonth = findEstimateMonth(rows);
+    const estimateMonth = "11–15/12/2026";
     const projects = normalizeRows(rows, decisionColumns);
+    if (!projects.length || new Set(projects.map(p=>p.code)).size !== projects.length) throw new Error("Danh sách dự án rỗng hoặc trùng mã");
 
     return {
         source: "excel",
