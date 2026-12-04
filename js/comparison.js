@@ -1,7 +1,7 @@
 // Mapping riêng cho hai báo cáo gốc, không ảnh hưởng excel.js.
 const periods = [
-    { path: '../report/so-sanh-20-11.xlsx', sheet: 'BAO CAO20-11-2026', date: '20/11/2026', khv: 5, paid: 9 },
-    { path: '../report/so-sanh-30-11.xlsx', sheet: 'BAO CAO 30-11-2026', date: '29/11/2026', khv: 8, paid: 14 }
+    { path: '../report/so-sanh-30-11.xlsx', sheet: 'BAO CAO 30-11-2026', date: '29/11/2026', khv: 8, paid: 14 },
+    { path: '../report/so-sanh-04-12.xlsx', sheet: 'BAO CAO04-12-2026', date: '04/12/2026', khv: 15, paid: 22, period: 21 }
 ];
 const fmt = n => n.toLocaleString('vi-VN', {maximumFractionDigits: 3});
 const signed = n => (n > 0 ? '+' : '') + fmt(n);
@@ -14,7 +14,7 @@ async function readPeriod(config) {
     if (!sheet) throw new Error(`Không tìm thấy sheet ${config.sheet}`);
     const rows = XLSX.utils.sheet_to_json(sheet, {header: 1, raw: true, defval: null});
     const map = new Map();
-    for (const row of rows.slice(12)) {
+    for (const row of rows.slice(11)) {
         const code = String(row[2] ?? '').trim();
         if (!/^\d{7}$/.test(code) || !Number.isFinite(row[0]) || typeof row[1] !== 'string') continue;
         if (map.has(code)) throw new Error(`Trùng mã ${code} tại kỳ ${config.date}`);
@@ -24,7 +24,7 @@ async function readPeriod(config) {
             if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`Giá trị không hợp lệ: ${code}, kỳ ${config.date}`);
             return v;
         };
-        map.set(code, {code, name: row[1], khv: number(config.khv), paid: number(config.paid)});
+        map.set(code, {code, name: row[1], khv: number(config.khv), paid: number(config.paid), period: config.period == null ? null : number(config.period)});
     }
     if (!map.size) throw new Error(`Không có dự án tại kỳ ${config.date}`);
     return map;
@@ -38,36 +38,35 @@ function renderTable(id, rows) {
         values.forEach((value, i) => {
             const td = tr.insertCell(); td.textContent = value;
             if (i >= 2) td.className = 'table-number';
-            if (i === 4) td.classList.add(id === 'decrease' ? 'comparison-negative' : 'comparison-positive');
+            if (i >= 4) td.classList.add(String(value).startsWith('-') ? 'comparison-negative' : 'comparison-positive');
         });
     };
-    for (const r of rows) add(body, [r.code, r.name, fmt(r.before), fmt(r.after), signed(r.delta)]);
-    if (!rows.length) { const cell = body.insertRow().insertCell(); cell.colSpan = 5; cell.textContent = 'Không có dự án phát sinh.'; }
+    for (const r of rows) add(body, [r.code, r.name, fmt(r.before), fmt(r.after), signed(r.delta), ...(id === "paid" ? [fmt(r.period)] : [])]);
+    if (!rows.length) { const cell = body.insertRow().insertCell(); cell.colSpan = id === "paid" ? 6 : 5; cell.textContent = 'Không có dự án phát sinh.'; }
     const sum = key => round(rows.reduce((a,r) => a+r[key],0));
-    add(foot, ['', 'Tổng cộng', fmt(sum('before')), fmt(sum('after')), signed(sum('delta'))], true);
+    add(foot, ['', 'Tổng cộng', fmt(sum('before')), fmt(sum('after')), signed(sum('delta')), ...(id === 'paid' ? [fmt(sum('period'))] : [])], true);
     document.getElementById(id+'Summary').textContent = `${rows.length} dự án · Đơn vị: triệu đồng`;
 }
-export async function renderPeriodComparison() {
+export async function renderPeriodComparison(report) {
     const status = document.getElementById('comparisonStatus');
     try {
         const [old, current] = await Promise.all(periods.map(readPeriod));
-        const capital = [], paid = [], unmatched = [], negativePaid = [];
+        const capital = [], paid = [], unmatched = [];
         for (const [code, p] of current) {
             const prev = old.get(code);
             if (!prev) { unmatched.push(code); continue; }
             for (const [field, target] of [['khv',capital],['paid',paid]]) {
                 const delta = round(p[field]-prev[field]);
-                if (delta) target.push({code,name:p.name,before:prev[field],after:p[field],delta});
+                if (delta || (field === "paid" && p.period)) target.push({code,name:p.name,before:prev[field],after:p[field],delta,period:p.period});
             }
         }
         for (const code of old.keys()) if (!current.has(code)) unmatched.push(code);
         renderTable('increase',capital.filter(r=>r.delta>0).sort((a,b)=>b.delta-a.delta));
         renderTable('decrease',capital.filter(r=>r.delta<0).sort((a,b)=>a.delta-b.delta));
-        renderTable('paid',paid.filter(r=>r.delta>0).sort((a,b)=>b.delta-a.delta));
+        renderTable('paid',paid.filter(r=>r.delta>0 || r.period>0).sort((a,b)=>b.delta-a.delta));
         const corrections = paid.filter(r=>r.delta<0);
-        status.textContent = `So sánh báo cáo gốc ${periods[0].date} → ${periods[1].date} (độc lập với kỳ báo cáo Dashboard). ` +
+        status.textContent = `So sánh báo cáo 30/11 (số liệu đến 29/11) → báo cáo 04/12/2026. ` + (report?.reportDate !== periods[1].date || report?.source !== "excel" ? "Lưu ý: Dashboard chính chưa dùng Excel 04/12. " : "") +
             (unmatched.length ? `Mã chưa ghép: ${unmatched.join(', ')}. ` : '') +
-            (corrections.length ? `Có ${corrections.length} dự án giảm lũy kế (${fmt(round(corrections.reduce((a,r)=>a+r.delta,0)))} triệu), không tính vào bảng phát sinh tăng. ` : '') +
-            'Chênh lệch lũy kế có thể gồm điều chỉnh số liệu kỳ trước.';
+            `Chênh lệch lũy kế ròng: ${signed(round(paid.reduce((a,r)=>a+r.delta,0)))} triệu; Chênh lệch lũy kế có thể gồm điều chỉnh số liệu kỳ trước.`;
     } catch (error) { status.textContent = `Chưa thể so sánh: ${error.message}`; }
 }

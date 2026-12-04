@@ -99,8 +99,8 @@ export function filterProjects(projects, { search = "", category = "all", status
 
 export function formatMillion(value) {
     return `${safeNumber(value).toLocaleString("vi-VN", {
-        //minimumFractionDigits: 0,
-        maximumFractionDigits: 0
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 3
     })}`;
 }
 

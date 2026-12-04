@@ -34,7 +34,7 @@ function findReportDate(rows) {
             }
         }
     }
-    return "25/09/2026";    // Mặc định nếu không tìm thấy
+    return "Không xác định";    // Mặc định nếu không tìm thấy
 }
 // Tìm nhãn ước chi tháng trong phần tiêu đề Excel
 function findEstimateMonth(rows) {
@@ -82,7 +82,12 @@ function findCapitalDecisionColumns(rows, headerIndex) {
 
     }
 
-    return columns;
+    // QĐ 7968 thay thế khoản điều chỉnh nội bộ AS đã ghi nhận trước đó.
+    // Không đưa AS vào lịch sử cùng BA để tránh tính trùng.
+    if (columns.some(c => c.index === 52)) {
+        return columns.filter(c => c.index !== 44).sort((a,b) => a.index-b.index);
+    }
+    return columns.sort((a,b) => a.index-b.index);
 }
 function getCapitalPlanHistory(row, decisionColumns) {
     return decisionColumns
@@ -110,7 +115,7 @@ function findSection(row, current) {
     return current;
 }
 
-function normalizeRows(rows, decisionColumns) {
+function normalizeRows(rows, decisionColumns, hasNewPeriod) {
     const headerIndex = findHeaderRow(rows);
     const data = [];
     let category = "Khác";
@@ -154,7 +159,14 @@ function normalizeRows(rows, decisionColumns) {
             paidPrevious: numberOrZero(row[13]),
 
             // Cột O - Số giải ngân trong tuần (Index 14)
-            paidPeriod: numberOrZero(row[45]) + numberOrZero(row[46]),
+            paidPeriod: hasNewPeriod ? numberOrZero(row[53]) : numberOrZero(row[45]) + numberOrZero(row[46]),
+            decision7968: numberOrZero(row[52]),
+            paidPeriod0412: numberOrZero(row[53]),
+            estimateTo0712: numberOrZero(row[54]),
+            estimateTo1512: numberOrZero(row[55]),
+            estimateTotal1512: numberOrZero(row[56]),
+            remainingAfter1512: numberOrZero(row[57]),
+            rateTo1512: typeof row[58] === "number" ? row[58] * 100 : null,
 
             // Cột P - TỔNG SỐ GIẢI NGÂN ĐẾN NGÀY BÁO CÁO (Index 15)
             paidTotal: numberOrZero(row[16]),
@@ -218,32 +230,44 @@ export async function loadReportFromExcel() {
     //const sheet = workbook.Sheets[sheetName];
 
     // Chọn sheet "BAO CAO 18-09-2026" nếu có, hoặc lấy sheet cuối cùng thay vì sheet đầu tiên
-    const targetSheetName = "BAO CAO 30-11-2026";
-    const sheetName = workbook.SheetNames.includes(targetSheetName)
-        ? targetSheetName
-        : workbook.SheetNames[workbook.SheetNames.length - 1]; // Lấy sheet mới nhất ở cuối
+    // Chọn sheet báo cáo mới nhất theo ngày trong nội dung, chỉ nhận cấu trúc chuẩn Dashboard.
+    const candidates = workbook.SheetNames.filter(name => /^BAO\s*CAO/i.test(name)).map(name => {
+        const sheet = workbook.Sheets[name];
+        const rows = XLSX.utils.sheet_to_json(sheet, {header: 1, defval: null, raw: true});
+        const date = findReportDate(rows);
+        const parts = date.split('/').map(Number);
+        const stamp = parts.length === 3 ? Date.UTC(parts[2], parts[1]-1, parts[0]) : -1;
+        const header = rows[findHeaderRow(rows)] || [];
+        const valid = /KHV/i.test(String(header[12])) && /TỔNG.*GIẢI NGÂN/is.test(String(header[16])) && /TỶ LỆ/i.test(String(header[17]));
+        return {name, sheet, rows, stamp, valid};
+    }).filter(x => x.valid && x.stamp >= 0).sort((a,b) => b.stamp-a.stamp);
+    if (!candidates.length) throw new Error("Không tìm thấy sheet báo cáo đúng cấu trúc A–AZ.");
+    const {name: sheetName, sheet, rows} = candidates[0];
+    const remainingCell = sheet["Y12"];
+    if (!remainingCell || remainingCell.t === 'e' || typeof remainingCell.v !== 'number') throw new Error("Y12 không có số tổng hợp lệ.");
+    const totalRemainingX12 = remainingCell.v;
+    const officialTotals = {
+        khv: numberOrZero(sheet["M12"]?.v),
 
-    const sheet = workbook.Sheets[sheetName];
-    // Lấy trực tiếp giá trị ô X12 trong Excel
-    const totalRemainingX12 = numberOrZero(
-        sheet["Y12"]?.v
-    );
+        commitment2026: numberOrZero(sheet["D12"]?.v),
 
-    if (!sheet) {
-        throw new Error("Không tìm thấy sheet trong file Excel.");
-    }
+        paidTotal: numberOrZero(sheet["Q12"]?.v),
 
-    const rows = XLSX.utils.sheet_to_json(sheet, {
-        header: 1,
-        defval: null,
-        raw: true
-    });
+        rateKHV: numberOrZero(sheet["R12"]?.v) * 100,
+
+        rateCommitment: numberOrZero(sheet["S12"]?.v) * 100,
+
+        remaining: numberOrZero(sheet["Y12"]?.v)
+    };
 
     const headerIndex = findHeaderRow(rows);
     const decisionColumns = findCapitalDecisionColumns(rows, headerIndex);
     const reportDate = findReportDate(rows);
     const estimateMonth = "11–15/12/2026";
-    const projects = normalizeRows(rows, decisionColumns);
+    const hasNewPeriod = reportDate === "04/12/2026" || rows.slice(0, 12).some(row => /giải ngân.*04[\/–-]12/i.test(String(row[53] ?? "")));
+    if (hasNewPeriod && !decisionColumns.some(c => c.index === 52 && /7968/.test(c.label))) throw new Error("Thiếu tiêu đề QĐ 7968 tại BA.");
+    if (hasNewPeriod && !rows.slice(0,12).some(row => /04[\/–-]12/.test(String(row[53] ?? "")))) throw new Error("Thiếu tiêu đề giải ngân 04/12 tại BB.");
+    const projects = normalizeRows(rows, decisionColumns, hasNewPeriod);
     if (!projects.length || new Set(projects.map(p=>p.code)).size !== projects.length) throw new Error("Danh sách dự án rỗng hoặc trùng mã");
 
     return {
@@ -254,6 +278,7 @@ export async function loadReportFromExcel() {
         unit: "triệu đồng",
         capitalDecision: decisionColumns,
         totalRemainingX12,
+        officialTotals,
         projects
     };
 }

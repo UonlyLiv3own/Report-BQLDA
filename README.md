@@ -1,5 +1,8 @@
 # Dashboard giải ngân 2026
 
+**BC ngày 04/012/2026**
+>>So sánh báo cáo 30/11 (số liệu đến 29/11) → 04/12/2026. Có 2 dự án giảm lũy kế (-0,721 triệu), không tính vào bảng phát sinh tăng. Chênh lệch lũy kế ròng: +33.708,999 triệu; phát sinh theo cột V: 33.714,82 triệu. Chênh lệch lũy kế có thể gồm điều chỉnh số liệu kỳ trước.
+
 ## 1. Chạy project
 
 Không cần npm/node ở phiên bản này.

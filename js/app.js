@@ -72,7 +72,7 @@ function showGlobalError(message) {
 
     box.hidden = false;
     box.textContent =
-        "Không tải được dữ liệu. Hãy kiểm tra bạn đang chạy bằng Live Server và file Excel nằm trong thư mục excel/. Chi tiết: " +
+        "Không tải được dữ liệu. Hãy kiểm tra bạn đang chạy bằng Live Server và file Excel nằm trong thư mục report/. Chi tiết: " +
         message;
 }
 // Hiển thị ngày báo cáo trên trang chủ
@@ -84,7 +84,8 @@ function renderLandingInfo() {
 
 function renderCommonInfo() {
     setText("reportDate", report.reportDate);
-    setText("sourceSheet", report.sheetName);
+    setText("sourceSheet", report.source === "json" ? `JSON dự phòng — ${report.sheetName}` : report.sheetName);
+    if (report.source === "json") showGlobalError("Đang dùng JSON dự phòng, không dùng số liệu này để báo cáo chính thức.");
     setText("projectCount", report.projects.length);
     setText("reUpdated", report.reportDate || "—");
     setText("estimateMonthLabel",`Ước chi tháng ${report.estimateMonth}`);
@@ -127,6 +128,7 @@ function initOverview() {
     renderCommonInfo();
 
     const projects = report.projects;
+    const official = report.officialTotals;
     const total = projects.reduce((a, p) => {
         a.khv += p.khv || 0;
         a.commitment += p.commitment2026 || 0;
@@ -136,14 +138,24 @@ function initOverview() {
         return a;
     }, { khv: 0, commitment: 0, paid: 0, remaining: 0, period: 0 });
 
-    const rate = calculateRate(total.paid, total.khv);
-    const commitmentRate = calculateRate(total.paid, total.commitment);
+    // KPI ưu tiên dòng tổng chính thức của Excel; JSON dự phòng vẫn dùng tổng chi tiết.
+    const khv = official?.khv ?? total.khv;
+    const commitment = official?.commitment2026 ?? total.commitment;
+    const paid = official?.paidTotal ?? total.paid;
+    const remaining = official?.remaining ?? report.totalRemainingX12 ?? total.remaining;
+    const rate = official?.rateKHV ?? calculateRate(total.paid, total.khv);
+    const commitmentRate = official?.rateCommitment ?? calculateRate(total.paid, total.commitment);
 
-    setText("totalKHV", `${formatBillion(total.khv)} Triệu`);
-    setText("totalPaid", `${formatMillion(total.paid)} Triệu`);
-    setText("totalCommitment", `${formatMillion(total.commitment)} Triệu`);
-    setText("totalCommitmentRate", total.commitment > 0 ? formatPercent(commitmentRate) : "—");
-    setText("totalRemaining", `${formatMillion(report.totalRemainingX12)} Triệu`);
+    // Giữ độ chính xác đến nghìn đồng riêng cho các KPI chính.
+    const formatOfficialMillion = value => value.toLocaleString("vi-VN", {
+        maximumFractionDigits: 3
+    });
+
+    setText("totalKHV", `${formatOfficialMillion(khv)} Triệu`);
+    setText("totalPaid", `${formatOfficialMillion(paid)} Triệu`);
+    setText("totalCommitment", `${formatOfficialMillion(commitment)} Triệu`);
+    setText("totalCommitmentRate", commitment > 0 ? formatPercent(commitmentRate) : "—");
+    setText("totalRemaining", `${formatOfficialMillion(remaining)} Triệu`);
     setText("totalRate", formatPercent(rate));
     setText("progressRate", formatPercent(rate));
     setText("periodPaid", `${formatMillion(total.period)} triệu`);
@@ -289,7 +301,7 @@ function initProgress() {
 
     createRateByProjectChart("rateChart", projects);
 
-    renderPeriodComparison();
+    renderPeriodComparison(report);
 
     const noDisbursement = projects.filter(p => (p.paidTotal || 0) === 0).length;
     const good = projects.filter(p => (p.rateKHV ?? 0) >= 70).length;
