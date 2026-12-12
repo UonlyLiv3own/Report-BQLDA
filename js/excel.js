@@ -115,7 +115,7 @@ function findSection(row, current) {
     return current;
 }
 
-function normalizeRows(rows, decisionColumns, hasNewPeriod) {
+function normalizeRows(rows, decisionColumns, hasNewPeriod, hasPeriod1112) {
     const headerIndex = findHeaderRow(rows);
     const data = [];
     let category = "Khác";
@@ -159,8 +159,16 @@ function normalizeRows(rows, decisionColumns, hasNewPeriod) {
             paidPrevious: numberOrZero(row[13]),
 
             // Cột O - Số giải ngân trong tuần (Index 14)
-            paidPeriod: hasNewPeriod ? numberOrZero(row[53]) : numberOrZero(row[45]) + numberOrZero(row[46]),
+            paidPeriod: hasPeriod1112 ? [60,61,62].reduce((sum,i)=>sum+numberOrZero(row[i]),0) : hasNewPeriod ? numberOrZero(row[53]) : numberOrZero(row[45]) + numberOrZero(row[46]),
             decision7968: numberOrZero(row[52]),
+            decision1112: numberOrZero(row[59]),
+            paidPeriod0712: numberOrZero(row[60]),
+            paidPeriod0812: numberOrZero(row[61]),
+            paidPeriod091112: numberOrZero(row[62]),
+            forecastAdditional1112: numberOrZero(row[63]),
+            forecastTotal1112: numberOrZero(row[64]),
+            forecastRemaining1112: numberOrZero(row[65]),
+            forecastRate1112: typeof row[66] === "number" ? row[66]*100 : null,
             paidPeriod0412: numberOrZero(row[53]),
             estimateTo0712: numberOrZero(row[54]),
             estimateTo1512: numberOrZero(row[55]),
@@ -246,6 +254,9 @@ export async function loadReportFromExcel() {
     const remainingCell = sheet["Y12"];
     if (!remainingCell || remainingCell.t === 'e' || typeof remainingCell.v !== 'number') throw new Error("Y12 không có số tổng hợp lệ.");
     const totalRemainingX12 = remainingCell.v;
+    for (const address of ["D12","M12","Q12","R12","S12","Y12"]) {
+        if (sheet[address]?.t === "e" || !Number.isFinite(sheet[address]?.v)) throw new Error(`${address} thiếu giá trị tổng chính thức; hãy tính lại và lưu Excel.`);
+    }
     const officialTotals = {
         khv: numberOrZero(sheet["M12"]?.v),
 
@@ -267,7 +278,9 @@ export async function loadReportFromExcel() {
     const hasNewPeriod = reportDate === "04/12/2026" || rows.slice(0, 12).some(row => /giải ngân.*04[\/–-]12/i.test(String(row[53] ?? "")));
     if (hasNewPeriod && !decisionColumns.some(c => c.index === 52 && /7968/.test(c.label))) throw new Error("Thiếu tiêu đề QĐ 7968 tại BA.");
     if (hasNewPeriod && !rows.slice(0,12).some(row => /04[\/–-]12/.test(String(row[53] ?? "")))) throw new Error("Thiếu tiêu đề giải ngân 04/12 tại BB.");
-    const projects = normalizeRows(rows, decisionColumns, hasNewPeriod);
+    const hasPeriod1112 = reportDate === "11/12/2026";
+    if (hasPeriod1112 && ![60,61,62].every(i => rows.slice(0,12).some(row => /giải ngân/i.test(String(row[i] ?? ""))))) throw new Error("Thiếu tiêu đề BI–BK.");
+    const projects = normalizeRows(rows, decisionColumns, hasNewPeriod, hasPeriod1112);
     if (!projects.length || new Set(projects.map(p=>p.code)).size !== projects.length) throw new Error("Danh sách dự án rỗng hoặc trùng mã");
 
     return {

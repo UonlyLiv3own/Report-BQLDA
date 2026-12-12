@@ -1,4 +1,4 @@
-import { renderPeriodComparison } from "./comparison.js";
+import { renderPeriodComparison, loadPeriodComparison } from "./comparison.js";
 
 import { loadReport } from "./excel.js";
 import {
@@ -12,7 +12,7 @@ import {
 import {
     createProgressChart,
     createCategoryChart,
-    createTopRemainingChart,
+    createDisbursementChangeChart,
     createRateByProjectChart,
     createCapitalPlanChart
 } from "./charts.js";
@@ -44,7 +44,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const page = document.body.dataset.page;
 
         if (page === "landing" || !page) renderLandingInfo(); // Gọi khi ở trang index/landing
-        if (page === "overview") initOverview();
+        if (page === "overview") await initOverview();
         if (page === "projects") initProjects();
         if (page === "progress") initProgress();
         if (page === "detail") initDetail();
@@ -124,7 +124,7 @@ async function loadVersion() {
     }
 }
 
-function initOverview() {
+async function initOverview() {
     renderCommonInfo();
 
     const projects = report.projects;
@@ -183,7 +183,15 @@ function initOverview() {
         .sort((a, b) => (b.remaining || 0) - (a.remaining || 0))
         .slice(0, 8);
 
-    createTopRemainingChart("remainingChart", topRemaining);
+    try {
+        const {paid, unmatched} = await loadPeriodComparison();
+        if (unmatched.length) throw new Error(`Mã chưa ghép: ${unmatched.join(', ')}`);
+        const top = paid.filter(p=>p.delta>0).sort((a,b)=>b.delta-a.delta).slice(0,10);
+        createDisbursementChangeChart("remainingChart", top);
+        if (!top.length) setText("changeChartStatus", "Không có dự án tăng giải ngân lũy kế.");
+    } catch (error) {
+        setText("changeChartStatus", `Không tải được dữ liệu so sánh: ${error.message}`);
+    }
 
     renderRankList("topPaidList",
         [...projects].sort((a,b) => (b.rateKHV ?? 0) - (a.rateKHV ?? 0)).slice(0, 5),

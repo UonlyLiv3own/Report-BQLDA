@@ -163,14 +163,14 @@ export function createCategoryChart(id, categoryData) {
     });
 }
 /* biểu đồ cột ngang */
-export function createTopRemainingChart(id, projects) {
+export function createDisbursementChangeChart(id, projects) {
     return create(id, {
         type: "bar",
         data: {
             labels: projects.map(x => x.name),
             datasets: [{
-                label: "Còn phải giải ngân",
-                data: projects.map(x => x.remaining),
+                label: "Tăng giải ngân lũy kế",
+                data: projects.map(x => x.delta),
                 backgroundColor: COLORS.orange1,
                 borderColor: COLORS.orange1,
                 borderWidth: 1,
