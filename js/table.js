@@ -1,6 +1,21 @@
 //import { getStatus, formatBillion, formatPercent } from "./calculations.js";
 import { getStatus, formatMillion, formatPercent } from "./calculations.js";
 
+// Chỉ chuẩn hóa giá trị trình bày (đơn vị triệu), không sửa dữ liệu nguồn.
+export function displayProjectAmounts(p) {
+    const round = value => Math.round(Number(value) || 0) || 0;
+    const khv = round(p.khv);
+    const paid = round(p.paidTotal);
+    const remaining = khv - paid;
+    // Chỉ chuẩn hóa tỷ lệ khi hai số tiền hiển thị bằng nhau và KHV dương.
+    const rate = khv > 0 && khv === paid ? 100 : Number(p.rateKHV ?? 0);
+    return { khv, paid, remaining, rate };
+}
+
+export function formatDisplayMillion(value) {
+    return (Math.round(Number(value) || 0) || 0).toLocaleString("vi-VN");
+}
+
 export function renderProjectTable(container, projects, options = {}) {
     const page = options.page ?? 1;
     const pageSize = options.pageSize ?? 15;
@@ -37,15 +52,16 @@ export function renderProjectTable(container, projects, options = {}) {
                 <tbody>
                     ${pageItems.map(p => {
                         const status = getStatus(p);
+                        const display = displayProjectAmounts(p);
                         return `
                             <tr>
                                 <td>${p.stt}</td>
                                 <td ><div class="project-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</div></td>
                                 <td class="muted">${escapeHtml(p.code)}</td>
-                                <td class="table-number">${formatMillion(p.khv)}</td>
-                                <td class="table-number">${formatMillion(p.paidTotal)}</td>
-                                <td class="table-percent">${formatPercent(p.rateKHV ?? 0)}</td>
-                                <td class="table-number">${formatMillion(p.remaining)}</td>
+                                <td class="table-number">${formatDisplayMillion(display.khv)}</td>
+                                <td class="table-number">${formatDisplayMillion(display.paid)}</td>
+                                <td class="table-percent">${formatPercent(display.rate)}</td>
+                                <td class="table-number">${formatDisplayMillion(display.remaining)}</td>
                                 <td class="muted">${escapeHtml(p.officer || "—")}</td>
                                 <td><span class="status ${status.key}">${status.label}</span></td>
                                 <td>

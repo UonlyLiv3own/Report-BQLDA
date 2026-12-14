@@ -16,7 +16,7 @@ import {
     createRateByProjectChart,
     createCapitalPlanChart
 } from "./charts.js";
-import { renderProjectTable } from "./table.js";
+import { renderProjectTable, displayProjectAmounts, formatDisplayMillion } from "./table.js";
 
 let report = null;
 
@@ -195,12 +195,12 @@ async function initOverview() {
 
     renderRankList("topPaidList",
         [...projects].sort((a,b) => (b.rateKHV ?? 0) - (a.rateKHV ?? 0)).slice(0, 5),
-        p => formatPercent(p.rateKHV ?? 0)
+        p => formatPercent(displayProjectAmounts(p).rate)
     );
 
     renderRankList("topRemainingList",
         topRemaining.slice(0, 5),
-        p => `${formatOfficialMillion(p.remaining || 0)} triệu`
+        p => `${formatDisplayMillion(displayProjectAmounts(p).remaining)} triệu`
     );
 }
 
@@ -335,6 +335,7 @@ function initDetail() {
     }
 
     const status = getStatus(project);
+    const display = displayProjectAmounts(project);
 
     // Cắt ngắn tên dự án nếu dài quá 100 ký tự
     setText("detailTitle", truncateString(project.name, 100));
@@ -345,10 +346,10 @@ function initDetail() {
     setText("detailCode", project.code || "—");
     setText("detailCategory", project.category || "—");
 
-    setText("detailKHV", `${formatMillion(project.khv)} triệu`);
-    setText("detailPaid", `${formatMillion(project.paidTotal)} triệu`);
-    setText("detailRate", formatPercent(project.rateKHV ?? 0));
-    setText("detailRemaining", `${formatMillion(project.remaining)} triệu`);
+    setText("detailKHV", `${formatDisplayMillion(display.khv)} triệu`);
+    setText("detailPaid", `${formatDisplayMillion(display.paid)} triệu`);
+    setText("detailRate", formatPercent(display.rate));
+    setText("detailRemaining", `${formatDisplayMillion(display.remaining)} triệu`);
     setText("detailPrevious", `${formatMillion(project.paidPrevious)} triệu`);
     setText("detailPeriod", `${formatMillion(project.paidPeriod)} triệu`);
     setText("detailCommitRate", formatPercent(project.rateCommitment ?? 0));

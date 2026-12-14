@@ -1,3 +1,4 @@
+import { displayProjectAmounts } from "./table.js";
 
 const charts = {};
 const COLORS = {
@@ -96,7 +97,7 @@ export function createCategoryChart(id, categoryData) {
             datasets: [
                 {
                     label: "KHV",
-                    data: categoryData.map(x => x.khv),
+                    data: categoryData.map(x => Math.round(Number(x.khv) || 0)),
                     backgroundColor: COLORS.KHV,
                     borderColor: COLORS.KHV,
                     hoverBackgroundColor: COLORS.KHV2,
@@ -106,7 +107,7 @@ export function createCategoryChart(id, categoryData) {
                 },
                 {
                     label: "Giải ngân",
-                    data: categoryData.map(x => x.paid),
+                    data: categoryData.map(x => Math.round(Number(x.paid) || 0)),
                     backgroundColor: COLORS.GN,
                     borderColor: COLORS.GN,
                     hoverBackgroundColor: COLORS.GN2,
@@ -217,7 +218,7 @@ export function createDisbursementChangeChart(id, projects) {
 }
 /* biểu đồ tiến độ */
 export function createRateByProjectChart(id, projects) {
-    const rates = projects.map(x => Number(x.rateKHV ?? 0));
+    const rates = projects.map(x => displayProjectAmounts(x).rate);
     const colors = rates.map(statusColor);
 
     return create(id, {
