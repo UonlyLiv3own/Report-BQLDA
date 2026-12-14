@@ -146,9 +146,9 @@ async function initOverview() {
     const rate = official?.rateKHV ?? calculateRate(total.paid, total.khv);
     const commitmentRate = official?.rateCommitment ?? calculateRate(total.paid, total.commitment);
 
-    // Giữ độ chính xác đến nghìn đồng riêng cho các KPI chính.
+    // Làm tròn đến triệu đồng khi hiển thị KPI; giữ nguyên dữ liệu gốc.
     const formatOfficialMillion = value => value.toLocaleString("vi-VN", {
-        maximumFractionDigits: 3
+        maximumFractionDigits: 0
     });
 
     setText("totalKHV", `${formatOfficialMillion(khv)} Triệu`);
@@ -200,7 +200,7 @@ async function initOverview() {
 
     renderRankList("topRemainingList",
         topRemaining.slice(0, 5),
-        p => `${formatBillion(p.remaining)} triệu`
+        p => `${formatOfficialMillion(p.remaining || 0)} triệu`
     );
 }
 
